@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { createPool } from '../src/db.js';
+
+describe('test database', () => {
+  it('is available through the production pool factory', async () => {
+    const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+
+    assert.ok(testDatabaseUrl, 'TEST_DATABASE_URL must be set for the test suite');
+
+    const pool = createPool(testDatabaseUrl);
+
+    try {
+      const result = await pool.query('SELECT current_database() AS name');
+      const expectedName = decodeURIComponent(new URL(testDatabaseUrl).pathname.slice(1));
+
+      assert.equal(result.rows[0].name, expectedName);
+    } finally {
+      await pool.end();
+    }
+  });
+});

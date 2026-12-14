@@ -1,6 +1,7 @@
 # Бекенд для интернет-магазина (JS)
 
 [![hexlet-check](https://github.com/andreissh/middle-nodejs-project-437/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/andreissh/middle-nodejs-project-437/actions)
+[![main](https://github.com/andreissh/middle-nodejs-project-437/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/andreissh/middle-nodejs-project-437/actions/workflows/main.yml)
 
 Реализуйте бекенд интернет-магазина комплектующих: регистрацию и авторизацию, каталог с
 фильтрами и пагинацией, промо-блоки главной, оформление заказа и личный кабинет с историей.
@@ -110,6 +111,7 @@ PostgreSQL на следующих шагах.
 | --- | --- | --- |
 | `PORT` | Нет | Порт HTTP-сервера, по умолчанию `8080` |
 | `DATABASE_URL` | Да | Строка подключения к PostgreSQL |
+| `TEST_DATABASE_URL` | Да для тестов | Отдельная база для тестов; имя должно заканчиваться на `_test` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Нет | Настройки контейнера PostgreSQL для локальной разработки |
 
 ### Команды проекта
@@ -122,6 +124,27 @@ PostgreSQL на следующих шагах.
 | `make lint` | Запускает ESLint |
 | `make test` | Запускает тесты через `node --test` |
 | `make contract` | Пересобирает `contract/openapi.yaml` из TypeSpec |
+
+### Тесты и CI
+
+Тесты API запускаются из корня проекта:
+
+```bash
+make test
+```
+
+Перед тестами PostgreSQL должен быть запущен. Тесты используют отдельную базу из
+`TEST_DATABASE_URL` (в `.env.example` это `shop_test`). Скрипт подготовки создаёт базу, если её
+ещё нет, и очищает схему `public`, поэтому повторный прогон не зависит от данных предыдущего.
+Имя тестовой базы должно заканчиваться на `_test`, а `TEST_DATABASE_URL` не может указывать на ту
+же базу, что и `DATABASE_URL`. Пользователю базы нужно право создавать базы (`CREATEDB`). Если
+база недоступна, тесты завершаются ошибкой, а не пропускаются.
+
+Тесты не требуют браузера: HTTP-сценарии проверяются через `fastify.inject`.
+
+Workflow [.github/workflows/main.yml](C:/Webdev/Back/middle-nodejs-project-437/.github/workflows/main.yml)
+запускается на каждый push и pull request: поднимает PostgreSQL, устанавливает зависимости,
+собирает фронтенд, запускает линтер и тесты. Статус workflow показан бейджем в начале README.
 
 ### Контракт API
 

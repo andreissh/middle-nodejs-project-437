@@ -11,7 +11,7 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "build": "node scripts/build-frontend.js",
     "lint": "eslint .",
-    "test": "node --test",
+    "test": "node --env-file-if-exists=.env scripts/prepare-test-db.js && node --env-file-if-exists=.env --test",
     "contract": "tsp compile contract",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
