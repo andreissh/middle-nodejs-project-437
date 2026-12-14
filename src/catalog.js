@@ -1,3 +1,5 @@
+import { parseBigIntId } from './ids.js';
+
 const PRODUCT_COLUMNS = `
   p.id,
   p.slug,
@@ -9,9 +11,7 @@ const PRODUCT_COLUMNS = `
   p.available
 `;
 
-const MAX_BIGINT = 9223372036854775807n;
 const integerPattern = /^-?\d+$/;
-const productIdPattern = /^[1-9]\d*$/;
 
 export function toProduct(row) {
   const product = {
@@ -196,11 +196,7 @@ export async function listProducts(db, query) {
 }
 
 export async function findProductById(db, rawId) {
-  if (
-    typeof rawId !== 'string'
-    || !productIdPattern.test(rawId)
-    || BigInt(rawId) > MAX_BIGINT
-  ) {
+  if (!parseBigIntId(rawId)) {
     return null;
   }
 

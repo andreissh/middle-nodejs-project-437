@@ -26,3 +26,16 @@ export function emailTakenProblem(extensions = {}) {
 export function invalidCredentialsProblem(extensions = {}) {
   return createProblem('invalid-credentials', 'Invalid credentials', 401, extensions);
 }
+
+export function addressRequiredProblem(extensions = {}) {
+  return createProblem('address-required', 'Address required', 400, extensions);
+}
+
+export function unavailableItemsProblem(unavailableProductIds) {
+  return createProblem(
+    'unavailable-items',
+    'Some items are unavailable',
+    400,
+    { unavailableProductIds },
+  );
+}

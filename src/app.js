@@ -25,11 +25,19 @@ import {
   parseProductListQuery,
 } from './catalog.js';
 import {
+  createOrder,
+  getOrder,
+  listOrders,
+  parseOrderRequest,
+} from './orders.js';
+import {
+  addressRequiredProblem,
   createProblem,
   emailTakenProblem,
   invalidCredentialsProblem,
   notFoundProblem,
   unauthorizedProblem,
+  unavailableItemsProblem,
   validationProblem,
 } from './problems.js';
 
@@ -119,6 +127,57 @@ export default function createApp(pool, options = {}) {
     }
 
     return user;
+  });
+  app.post('/api/orders', async (request, reply) => {
+    const user = await findUserBySession(pool, request.cookies[SESSION_COOKIE_NAME]);
+
+    if (!user) {
+      return reply.code(401).send(unauthorizedProblem());
+    }
+
+    const parsed = parseOrderRequest(request.body);
+
+    if (parsed.error === 'validation-error') {
+      return reply.code(400).send(validationProblem());
+    }
+
+    if (parsed.error === 'address-required') {
+      return reply.code(400).send(addressRequiredProblem());
+    }
+
+    const result = await createOrder(pool, user.id, parsed);
+
+    if (result.status === 'unavailable') {
+      return reply
+        .code(400)
+        .send(unavailableItemsProblem(result.unavailableProductIds));
+    }
+
+    return reply.code(201).send(result.order);
+  });
+  app.get('/api/orders', async (request, reply) => {
+    const user = await findUserBySession(pool, request.cookies[SESSION_COOKIE_NAME]);
+
+    if (!user) {
+      return reply.code(401).send(unauthorizedProblem());
+    }
+
+    return listOrders(pool, user.id);
+  });
+  app.get('/api/orders/:id', async (request, reply) => {
+    const user = await findUserBySession(pool, request.cookies[SESSION_COOKIE_NAME]);
+
+    if (!user) {
+      return reply.code(401).send(unauthorizedProblem());
+    }
+
+    const order = await getOrder(pool, user.id, request.params.id);
+
+    if (!order) {
+      return reply.code(404).send(notFoundProblem());
+    }
+
+    return order;
   });
   app.get('/api/categories', async () => listCategories(pool));
   app.get('/api/products', async (request, reply) => {
