@@ -10,6 +10,14 @@ node_modules/
 *.log
 coverage/
 dist/
+test-results/
+test-data/
+playwright-report/
+blob-report/
+
+# Local temporary files
+.tmp*/
+.sentry-token*
 
 # Generated frontend
 public/

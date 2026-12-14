@@ -59,6 +59,16 @@ describe('static files and SPA fallback', () => {
     });
   });
 
+  it('returns a Problem Details JSON response for the bare /api path', async (t) => {
+    const app = createTestApp(t);
+    const response = await app.inject({ method: 'GET', url: '/api' });
+
+    assert.equal(response.statusCode, 404);
+    assert.match(response.headers['content-type'], /^application\/json/);
+    assert.equal(response.json().type, '/problems/not-found');
+    assert.equal(response.json().status, 404);
+  });
+
   it('returns a JSON 404 for any API path when the frontend is missing', async (t) => {
     const app = createApp(
       { query: async () => {} },

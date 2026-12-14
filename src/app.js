@@ -233,7 +233,9 @@ export default function createApp(pool, options = {}) {
   });
 
   app.setNotFoundHandler((request, reply) => {
-    if (request.url.startsWith('/api/')) {
+    const requestPath = request.url.split('?')[0];
+
+    if (requestPath === '/api' || requestPath.startsWith('/api/')) {
       return reply.code(404).send(notFoundProblem());
     }
 

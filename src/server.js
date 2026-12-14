@@ -41,13 +41,13 @@ try {
   const seededCatalog = await seedCatalog(pool);
   app.log.info(seededCatalog, 'Catalog seed applied');
   await app.listen({ port: config.port, host: '0.0.0.0' });
-  } catch (error) {
-    captureUnexpectedError(error);
-    app.log.error(error);
-    await flushMonitoring();
-    await pool.end();
-    process.exit(1);
-  }
+} catch (error) {
+  captureUnexpectedError(error);
+  app.log.error(error);
+  await flushMonitoring();
+  await pool.end();
+  process.exit(1);
+}
 
 process.once('SIGINT', () => {
   void shutdown('SIGINT');

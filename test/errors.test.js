@@ -66,4 +66,23 @@ describe('framework error handling', () => {
       status: 500,
     });
   });
+
+  it('returns a Problem Details response for a body that is too large', async (t) => {
+    const app = createTestApp(t);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/users',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({
+        email: 'big@example.com',
+        password: 'x'.repeat(2 * 1024 * 1024),
+      }),
+    });
+
+    assert.equal(response.statusCode, 413);
+    assert.match(response.headers['content-type'], /^application\/json/);
+    assert.equal(response.json().type, '/problems/validation-error');
+    assert.equal(response.json().status, 413);
+    assert.equal(typeof response.json().title, 'string');
+  });
 });

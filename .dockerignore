@@ -3,7 +3,12 @@
 node_modules
 coverage
 tmp
+.tmp*
 public
 .env
 .env.*
+.sentry-token*
+test-results
+test-data
+playwright-report
 *.log
