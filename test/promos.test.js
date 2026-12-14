@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import createApp from '../src/app.js';
-import { listPromos } from '../src/catalog.js';
 import { createPool } from '../src/db.js';
 
 const staticRoot = fileURLToPath(new URL('../test-fixtures/static', import.meta.url));
@@ -55,11 +54,16 @@ describe('GET /api/promos', () => {
 
   it('does not return promo blocks whose product is unavailable', async () => {
     const client = await pool.connect();
+    const transactionalApp = createApp(client, { logger: false, staticRoot });
 
     try {
       await client.query('BEGIN');
 
-      const before = await listPromos(client);
+      const beforeResponse = await transactionalApp.inject({
+        method: 'GET',
+        url: '/api/promos',
+      });
+      const before = beforeResponse.json();
       const productId = before[0].product.id;
 
       await client.query(
@@ -67,27 +71,42 @@ describe('GET /api/promos', () => {
         [productId],
       );
 
-      const after = await listPromos(client);
+      const afterResponse = await transactionalApp.inject({
+        method: 'GET',
+        url: '/api/promos',
+      });
+      const after = afterResponse.json();
 
+      assert.equal(afterResponse.statusCode, 200);
       assert.equal(after.length, before.length - 1);
       assert.equal(after.some((promo) => promo.product.id === productId), false);
       assert.ok(after.every((promo) => promo.product.available === true));
     } finally {
       await client.query('ROLLBACK');
+      await transactionalApp.close();
       client.release();
     }
   });
 
   it('returns an empty array when there are no promo blocks', async () => {
     const client = await pool.connect();
+    const transactionalApp = createApp(client, { logger: false, staticRoot });
 
     try {
       await client.query('BEGIN');
       await client.query('DELETE FROM promos');
 
-      assert.deepEqual(await listPromos(client), []);
+      const response = await transactionalApp.inject({
+        method: 'GET',
+        url: '/api/promos',
+      });
+
+      assert.equal(response.statusCode, 200);
+      assert.match(response.headers['content-type'], /^application\/json/);
+      assert.deepEqual(response.json(), []);
     } finally {
       await client.query('ROLLBACK');
+      await transactionalApp.close();
       client.release();
     }
   });
