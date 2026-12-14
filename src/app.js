@@ -53,9 +53,6 @@ export default function createApp(pool, options = {}) {
   app.register(fastifyCookie);
   app.decorate('db', pool);
   app.get('/api/health', async () => ({ status: 'ok' }));
-  app.post('/api/__monitoring_test', async () => {
-    throw new Error('Temporary monitoring verification error');
-  });
   app.post('/api/users', async (request, reply) => {
     const credentials = parseCredentials(request.body);
 
