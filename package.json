@@ -20,6 +20,7 @@
     "db:logs": "docker compose logs -f db"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
     "@fastify/static": "^11.0.0",
     "@hexlet/js-online-store-frontend": "^1.1.0",
     "fastify": "^5.12.9",

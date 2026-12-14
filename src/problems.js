@@ -14,3 +14,15 @@ export function notFoundProblem(extensions = {}) {
 export function unauthorizedProblem(extensions = {}) {
   return createProblem('unauthorized', 'Unauthorized', 401, extensions);
 }
+
+export function validationProblem(extensions = {}) {
+  return createProblem('validation-error', 'Validation error', 400, extensions);
+}
+
+export function emailTakenProblem(extensions = {}) {
+  return createProblem('email-taken', 'Email already taken', 409, extensions);
+}
+
+export function invalidCredentialsProblem(extensions = {}) {
+  return createProblem('invalid-credentials', 'Invalid credentials', 401, extensions);
+}

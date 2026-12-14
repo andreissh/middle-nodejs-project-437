@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import createApp from '../src/app.js';
+
+const staticRoot = fileURLToPath(new URL('../test-fixtures/static', import.meta.url));
+
+const createTestApp = (t) => {
+  const app = createApp({ query: async () => {} }, { logger: false, staticRoot });
+  t.after(() => app.close());
+  return app;
+};
+
+describe('framework error handling', () => {
+  it('returns Problem Details for malformed JSON', async (t) => {
+    const app = createTestApp(t);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/users',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"email":',
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.match(response.headers['content-type'], /^application\/json/);
+    assert.equal(response.json().type, '/problems/validation-error');
+    assert.equal(response.json().status, 400);
+    assert.equal(typeof response.json().title, 'string');
+  });
+
+  it('returns Problem Details for an unsupported content type', async (t) => {
+    const app = createTestApp(t);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/users',
+      headers: { 'content-type': 'application/xml' },
+      payload: '<user />',
+    });
+
+    assert.equal(response.statusCode, 415);
+    assert.match(response.headers['content-type'], /^application\/json/);
+    assert.equal(response.json().type, '/problems/validation-error');
+    assert.equal(response.json().status, 415);
+    assert.equal(typeof response.json().title, 'string');
+  });
+});

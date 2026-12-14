@@ -83,17 +83,4 @@ describe('catalog stubs', () => {
     });
   });
 
-  it('returns 401 unauthorized for /api/me while auth is not implemented', async (t) => {
-    const app = createTestApp(t);
-
-    const response = await app.inject({ method: 'GET', url: '/api/me' });
-
-    assert.equal(response.statusCode, 401);
-    assert.match(response.headers['content-type'], /^application\/json/);
-    assert.deepEqual(response.json(), {
-      type: '/problems/unauthorized',
-      title: 'Unauthorized',
-      status: 401,
-    });
-  });
 });

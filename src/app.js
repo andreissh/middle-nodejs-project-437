@@ -1,10 +1,31 @@
 import { existsSync } from 'node:fs';
+import { STATUS_CODES } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
+import fastifyCookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
+import {
+  SESSION_COOKIE_NAME,
+  clearSessionCookie,
+  createSession,
+  deleteSession,
+  findUserBySession,
+  hashPassword,
+  parseCredentials,
+  setSessionCookie,
+  toUser,
+  verifyPassword,
+} from './auth.js';
 import { listCategories } from './catalog.js';
-import { notFoundProblem, unauthorizedProblem } from './problems.js';
+import {
+  createProblem,
+  emailTakenProblem,
+  invalidCredentialsProblem,
+  notFoundProblem,
+  unauthorizedProblem,
+  validationProblem,
+} from './problems.js';
 import { findProductById, productPage, promos } from './stubs.js';
 
 const defaultStaticRoot = fileURLToPath(new URL('../public', import.meta.url));
@@ -15,8 +36,85 @@ export default function createApp(pool, options = {}) {
   const hasStaticRoot = Boolean(staticRoot && existsSync(staticRoot));
   const hasStaticIndex = hasStaticRoot && existsSync(join(staticRoot, 'index.html'));
 
+  app.register(fastifyCookie);
   app.decorate('db', pool);
   app.get('/api/health', async () => ({ status: 'ok' }));
+  app.post('/api/users', async (request, reply) => {
+    const credentials = parseCredentials(request.body);
+
+    if (!credentials) {
+      return reply.code(400).send(validationProblem());
+    }
+
+    const passwordHash = await hashPassword(credentials.password);
+    let user;
+
+    try {
+      const result = await pool.query(
+        `
+          INSERT INTO users (email, password_hash)
+          VALUES ($1, $2)
+          RETURNING id, email
+        `,
+        [credentials.email, passwordHash],
+      );
+
+      user = result.rows[0];
+    } catch (error) {
+      if (error.code === '23505' && error.constraint === 'users_email_lower_unique_idx') {
+        return reply.code(409).send(emailTakenProblem());
+      }
+
+      throw error;
+    }
+
+    const token = await createSession(pool, user.id);
+
+    setSessionCookie(reply, token);
+    return reply.code(201).send(toUser(user));
+  });
+  app.post('/api/session', async (request, reply) => {
+    const credentials = parseCredentials(request.body);
+
+    if (!credentials) {
+      return reply.code(400).send(validationProblem());
+    }
+
+    const result = await pool.query(
+      'SELECT id, email, password_hash FROM users WHERE lower(email) = $1',
+      [credentials.email],
+    );
+
+    if (result.rowCount === 0) {
+      return reply.code(401).send(invalidCredentialsProblem());
+    }
+
+    const user = result.rows[0];
+    const passwordMatches = await verifyPassword(credentials.password, user.password_hash);
+
+    if (!passwordMatches) {
+      return reply.code(401).send(invalidCredentialsProblem());
+    }
+
+    const token = await createSession(pool, user.id);
+
+    setSessionCookie(reply, token);
+    return reply.send(toUser(user));
+  });
+  app.delete('/api/session', async (request, reply) => {
+    await deleteSession(pool, request.cookies[SESSION_COOKIE_NAME]);
+    clearSessionCookie(reply);
+    return reply.code(204).send();
+  });
+  app.get('/api/me', async (request, reply) => {
+    const user = await findUserBySession(pool, request.cookies[SESSION_COOKIE_NAME]);
+
+    if (!user) {
+      return reply.code(401).send(unauthorizedProblem());
+    }
+
+    return user;
+  });
   app.get('/api/categories', async () => listCategories(pool));
   app.get('/api/products', async () => productPage);
   app.get('/api/products/:id', async (request, reply) => {
@@ -29,7 +127,6 @@ export default function createApp(pool, options = {}) {
     return product;
   });
   app.get('/api/promos', async () => promos);
-  app.get('/api/me', async (request, reply) => reply.code(401).send(unauthorizedProblem()));
 
   if (hasStaticRoot) {
     app.register(fastifyStatic, {
@@ -39,6 +136,21 @@ export default function createApp(pool, options = {}) {
   } else {
     app.log.warn({ staticRoot }, 'Static files directory not found; serving API only');
   }
+
+  app.setErrorHandler((error, request, reply) => {
+    const statusCode = error.validation ? 400 : error.statusCode;
+
+    if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500) {
+      const title = statusCode === 400
+        ? 'Validation error'
+        : (STATUS_CODES[statusCode] ?? 'Request error');
+
+      return reply.code(statusCode).send(createProblem('validation-error', title, statusCode));
+    }
+
+    request.log.error({ err: error }, 'Unhandled error');
+    return reply.code(500).send(createProblem('internal-error', 'Internal server error', 500));
+  });
 
   app.setNotFoundHandler((request, reply) => {
     if (request.url.startsWith('/api/')) {
