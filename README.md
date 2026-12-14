@@ -12,6 +12,13 @@
 Учебный проект Хекслета: https://ru.hexlet.io/programs/middle-nodejs
 Как это должно работать: https://files.hexlet.app/a/qf7bsq
 
+## Демо
+
+Приложение развёрнуто на Render: https://middle-nodejs-project-437.onrender.com
+
+Сервис работает на бесплатном плане и засыпает без запросов: первый ответ после простоя может
+занять до минуты. Деплой автоматический — пуш в `main` запускает новую сборку и перезапуск.
+
 ## Стек
 
 - Node.js 22, JavaScript (ESM)
