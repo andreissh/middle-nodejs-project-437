@@ -225,6 +225,7 @@ export async function listPromos(db) {
       ${PRODUCT_COLUMNS}
     FROM promos pr
     JOIN products p ON p.id = pr.product_id
+    WHERE p.available = TRUE
     ORDER BY pr.id
   `);
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import createApp from '../src/app.js';
+import { listPromos } from '../src/catalog.js';
 import { createPool } from '../src/db.js';
 
 const staticRoot = fileURLToPath(new URL('../test-fixtures/static', import.meta.url));
@@ -38,6 +39,9 @@ describe('GET /api/promos', () => {
       assert.equal(typeof promo.text, 'string');
       assert.equal(typeof promo.product, 'object');
       assert.equal(typeof promo.product.id, 'string');
+      for (const field of ['slug', 'name', 'description', 'price', 'categoryId', 'available']) {
+        assert.ok(Object.hasOwn(promo.product, field), `promo.product.${field} is required`);
+      }
       assert.equal(Number.isInteger(promo.product.price.amount), true);
       assert.equal(promo.product.price.currency, 'RUB');
       assert.equal(promo.product.available, true);
@@ -46,6 +50,45 @@ describe('GET /api/promos', () => {
 
       assert.equal(productResponse.response.statusCode, 200);
       assert.deepEqual(promo.product, productResponse.body);
+    }
+  });
+
+  it('does not return promo blocks whose product is unavailable', async () => {
+    const client = await pool.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      const before = await listPromos(client);
+      const productId = before[0].product.id;
+
+      await client.query(
+        'UPDATE products SET available = FALSE WHERE id = $1::bigint',
+        [productId],
+      );
+
+      const after = await listPromos(client);
+
+      assert.equal(after.length, before.length - 1);
+      assert.equal(after.some((promo) => promo.product.id === productId), false);
+      assert.ok(after.every((promo) => promo.product.available === true));
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  });
+
+  it('returns an empty array when there are no promo blocks', async () => {
+    const client = await pool.connect();
+
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM promos');
+
+      assert.deepEqual(await listPromos(client), []);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
     }
   });
 });
