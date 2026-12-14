@@ -13,20 +13,131 @@
 
 ## Стек
 
-- JavaScript
+- Node.js 22, JavaScript (ESM)
+- Fastify и `@fastify/static`
+- TypeSpec и OpenAPI 3 для описания контракта API
+- PostgreSQL 16
+- `pg` — драйвер PostgreSQL
+- ESLint
+- встроенный тестовый раннер `node:test`
+- Docker и Docker Compose
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Понадобятся Node.js 22, Docker Desktop с Linux-контейнерами и GNU Make. Проверьте окружение:
+
+```bash
+node --version
+docker info
+make --version
+```
 
 ```bash
 git clone https://github.com/andreissh/middle-nodejs-project-437.git
 cd middle-nodejs-project-437
 ```
 
-## Использование
+Скопируйте пример переменных окружения и при необходимости измените значения:
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+```bash
+cp .env.example .env
+```
+
+В PowerShell вместо `cp`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Установите зависимости и запустите PostgreSQL:
+
+```bash
+make install
+docker compose up -d db
+docker compose ps
+```
+
+`make install` выполняет `npm ci` по `package-lock.json`.
+
+Когда контейнер `db` перейдёт в состояние `healthy`, проверьте подключение:
+
+```bash
+docker compose exec db pg_isready -U shop -d shop
+```
+
+Если вы изменили `POSTGRES_USER` или `POSTGRES_DB` в `.env`, подставьте свои значения.
+
+## Запуск
+
+```bash
+make start
+```
+
+Сервер слушает `0.0.0.0` на порту из `PORT`; по умолчанию используется `8080`. При локальном
+запуске переменные читаются из окружения и из `.env` (если файл существует). Переменные,
+заданные в самом окружении, имеют приоритет.
+
+`DATABASE_URL` обязателен при старте. Пул подключений к PostgreSQL создаётся лениво, поэтому
+`/api/health` продолжает работать, даже если база недоступна.
+
+Проверьте приложение:
+
+```bash
+curl http://localhost:8080/api/health
+{"status":"ok"}
+```
+
+API и статика обслуживаются одним сервером: API доступен по путям `/api/...`, статика — с `/`.
+Сейчас по адресу `/` отдаётся временная заглушка; готовый фронтенд будет подключён позже.
+
+### Переменные окружения
+
+| Переменная | Обязательна | Назначение |
+| --- | --- | --- |
+| `PORT` | Нет | Порт HTTP-сервера, по умолчанию `8080` |
+| `DATABASE_URL` | Да | Строка подключения к PostgreSQL |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Нет | Настройки контейнера PostgreSQL для локальной разработки |
+
+### Команды проекта
+
+| Команда | Что делает |
+| --- | --- |
+| `make install` | Устанавливает зависимости через `npm ci` |
+| `make start` | Запускает сервер |
+| `make lint` | Запускает ESLint |
+| `make test` | Запускает тесты через `node --test` |
+| `make contract` | Пересобирает `contract/openapi.yaml` из TypeSpec |
+
+### Контракт API
+
+Контракт описан в `contract/main.tsp` на TypeSpec. Настройки генератора находятся в
+`contract/tspconfig.yaml`, готовая спецификация OpenAPI — в `contract/openapi.yaml`. Спецификация
+отслеживается в Git и должна обновляться вместе с контрактом.
+
+Пересобрать спецификацию:
+
+```bash
+make contract
+```
+
+Эквивалентная команда:
+
+```bash
+npx tsp compile contract
+```
+
+### PostgreSQL для разработки
+
+| Команда | Что делает |
+| --- | --- |
+| `docker compose up -d db` | Запускает PostgreSQL в фоне |
+| `docker compose ps` | Показывает состояние контейнера |
+| `docker compose logs -f db` | Показывает логи базы |
+| `docker compose exec db psql -U shop -d shop` | Открывает консоль `psql` |
+| `docker compose down` | Останавливает контейнер, сохраняя данные |
+| `docker compose down -v` | Останавливает контейнер и удаляет данные |
+
+Те же команды запуска и остановки базы доступны через npm: `npm run db:up`, `npm run db:down` и `npm run db:logs`.
 
 ---
 

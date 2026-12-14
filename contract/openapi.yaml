@@ -1,0 +1,604 @@
+openapi: 3.0.0
+info:
+  title: Online Store API
+  version: 0.0.0
+tags: []
+paths:
+  /api/categories:
+    get:
+      operationId: StoreApi_listCategories
+      description: Справочник категорий.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+  /api/health:
+    get:
+      operationId: StoreApi_health
+      description: Проверка живости. Не зависит от базы данных и собранного фронтенда.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+  /api/me:
+    get:
+      operationId: StoreApi_getMe
+      description: Текущий пользователь. Без активной сессии возвращает 401.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Ответ 401 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/orders:
+    post:
+      operationId: StoreApi_createOrder
+      description: |-
+        Оформление заказа. Доступно только авторизованному пользователю.
+        Цены и итоговую сумму сервер рассчитывает самостоятельно.
+        Ошибки 400: validation-error — неверное тело; address-required — delivery без
+        адреса; unavailable-items — хотя бы один товар не найден или недоступен.
+        Для unavailable-items возвращается unavailableProductIds со всеми проблемными id.
+      parameters: []
+      responses:
+        '201':
+          description: Заказ успешно создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Ответ 400 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Ответ 401 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+    get:
+      operationId: StoreApi_listOrders
+      description: Заказы текущего пользователя, новые первыми.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+        '401':
+          description: Ответ 401 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/orders/{id}:
+    get:
+      operationId: StoreApi_getOrder
+      description: Заказ текущего пользователя. Чужой или несуществующий заказ даёт 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          description: Ответ 401 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Ответ 404 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/products:
+    get:
+      operationId: StoreApi_listProducts
+      description: |-
+        Каталог с фильтрами и пагинацией. Фильтры комбинируются.
+        Если priceMax меньше priceMin, возвращается пустая выдача.
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Слаг категории; пусто или отсутствует — все категории.
+          schema:
+            type: string
+          explode: false
+        - name: q
+          in: query
+          required: false
+          description: Подстрока названия, регистр не учитывается.
+          schema:
+            type: string
+          explode: false
+        - name: priceMin
+          in: query
+          required: false
+          description: Нижняя граница цены, включительно.
+          schema:
+            type: integer
+            format: int32
+          explode: false
+        - name: priceMax
+          in: query
+          required: false
+          description: Верхняя граница цены, включительно.
+          schema:
+            type: integer
+            format: int32
+          explode: false
+        - name: available
+          in: query
+          required: false
+          description: true — только доступные товары; отсутствует — все.
+          schema:
+            type: boolean
+          explode: false
+        - name: page
+          in: query
+          required: false
+          description: Номер страницы, начиная с 1. По умолчанию 1.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+          explode: false
+        - name: perPage
+          in: query
+          required: false
+          description: Размер страницы, максимум 48. По умолчанию 6.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 48
+            default: 6
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPage'
+        '400':
+          description: Ответ 400 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/products/{id}:
+    get:
+      operationId: StoreApi_getProduct
+      description: Карточка товара. Несуществующий идентификатор даёт 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '404':
+          description: Ответ 404 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/promos:
+    get:
+      operationId: StoreApi_listPromos
+      description: Промо-блоки главной страницы.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Promo'
+  /api/session:
+    post:
+      operationId: StoreApi_login
+      description: |-
+        Вход. Открывает сессию: идентификатор сессии устанавливается
+        в HttpOnly Secure cookie.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Ответ 400 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Ответ 401 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+    delete:
+      operationId: StoreApi_logout
+      description: Выход. Завершает сессию на сервере и очищает cookie.
+      parameters: []
+      responses:
+        '204':
+          description: There is no content to send for this request, but the headers may be useful.
+  /api/users:
+    post:
+      operationId: StoreApi_register
+      description: |-
+        Регистрация пользователя. Открывает сессию: идентификатор сессии
+        устанавливается в HttpOnly Secure cookie. Занятый email даёт 409 email-taken.
+      parameters: []
+      responses:
+        '201':
+          description: Пользователь успешно зарегистрирован.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Ответ 400 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: Ответ 409 с ошибкой.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+components:
+  schemas:
+    CartItem:
+      type: object
+      required:
+        - productId
+        - quantity
+      properties:
+        productId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
+      description: Позиция корзины в запросе на оформление заказа.
+    Category:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+          description: Латиница без пробелов, например videokarty.
+        name:
+          type: string
+          description: Название на русском.
+      description: Раздел каталога.
+    CreateOrderRequest:
+      type: object
+      required:
+        - items
+        - shipping
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        shipping:
+          $ref: '#/components/schemas/ShippingDetails'
+      description: Тело запроса на оформление заказа.
+    Credentials:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          description: Email. Внешние пробелы отбрасываются, сравнение регистронезависимое.
+        password:
+          type: string
+          minLength: 6
+      description: Данные регистрации и входа.
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+      description: Ответ проверки живости.
+    Money:
+      type: object
+      required:
+        - amount
+        - currency
+      properties:
+        amount:
+          type: integer
+          format: int32
+          description: Сумма в рублях, без копеек.
+        currency:
+          type: string
+          enum:
+            - RUB
+          description: Валюта. Всегда RUB.
+      description: Денежная сумма в целых рублях.
+    Order:
+      type: object
+      required:
+        - id
+        - status
+        - items
+        - shipping
+        - total
+        - createdAt
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - paid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        shipping:
+          $ref: '#/components/schemas/ShippingDetails'
+        total:
+          $ref: '#/components/schemas/Money'
+        createdAt:
+          type: string
+          format: date-time
+          description: Момент создания заказа в UTC, формат ISO 8601.
+      description: Заказ. Создаётся сразу в статусе paid.
+    OrderItem:
+      type: object
+      required:
+        - productId
+        - productName
+        - priceAtPurchase
+        - quantity
+      properties:
+        productId:
+          type: string
+        productName:
+          type: string
+        priceAtPurchase:
+          $ref: '#/components/schemas/Money'
+        quantity:
+          type: integer
+          format: int32
+      description: Позиция заказа со снимком названия и цены на момент покупки.
+    PageMeta:
+      type: object
+      required:
+        - page
+        - perPage
+        - total
+        - totalPages
+      properties:
+        page:
+          type: integer
+          format: int32
+        perPage:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+          description: Количество товаров, подходящих под фильтр.
+        totalPages:
+          type: integer
+          format: int32
+      description: Сведения о странице выдачи.
+    ProblemDetails:
+      type: object
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          allOf:
+            - $ref: '#/components/schemas/ProblemType'
+          description: Тип ошибки из закрытого словаря. Фронтенд ориентируется на последний сегмент.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        unavailableProductIds:
+          type: array
+          items:
+            type: string
+          description: Присутствует только для ошибки unavailable-items.
+      description: Ошибка в формате Problem Details (RFC 9457).
+    ProblemType:
+      type: string
+      enum:
+        - /problems/invalid-credentials
+        - /problems/email-taken
+        - /problems/validation-error
+        - /problems/address-required
+        - /problems/unavailable-items
+        - /problems/unauthorized
+        - /problems/not-found
+        - /problems/internal-error
+      description: Закрытый словарь типов ошибок.
+    Product:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+        - description
+        - price
+        - categoryId
+        - available
+      properties:
+        id:
+          type: string
+          description: Идентификатор товара. Не содержит пробелов и слешей.
+        slug:
+          type: string
+          description: Латиница без пробелов.
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          $ref: '#/components/schemas/Money'
+        categoryId:
+          type: string
+        imageUrl:
+          type: string
+          description: Путь к изображению. Если поля нет, фронтенд показывает заглушку.
+        available:
+          type: boolean
+      description: Товар каталога.
+    ProductPage:
+      type: object
+      required:
+        - items
+        - meta
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      description: Страница каталога.
+    Promo:
+      type: object
+      required:
+        - id
+        - title
+        - text
+        - product
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+        product:
+          $ref: '#/components/schemas/Product'
+      description: Промо-блок главной страницы.
+    ShippingDetails:
+      type: object
+      required:
+        - method
+        - recipientName
+        - phone
+      properties:
+        method:
+          $ref: '#/components/schemas/ShippingMethod'
+        recipientName:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+          description: Обязателен при method = delivery; при pickup не запрашивается.
+      description: Данные получения заказа.
+    ShippingMethod:
+      type: string
+      enum:
+        - delivery
+        - pickup
+      description: Способ получения заказа.
+    User:
+      type: object
+      required:
+        - id
+        - email
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+      description: Пользователь. Пароль и его хеш в ответах не возвращаются.

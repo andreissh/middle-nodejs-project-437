@@ -1,0 +1,42 @@
+import createApp from './app.js';
+import { getConfig } from './config.js';
+import { createPool } from './db.js';
+
+const config = getConfig();
+const pool = createPool(config.databaseUrl);
+const app = createApp(pool, { logger: true });
+
+let isShuttingDown = false;
+
+const shutdown = async (signal) => {
+  if (isShuttingDown) {
+    return;
+  }
+
+  isShuttingDown = true;
+  app.log.info({ signal }, 'Shutting down');
+
+  try {
+    await app.close();
+    await pool.end();
+    process.exit(0);
+  } catch (error) {
+    app.log.error(error);
+    process.exit(1);
+  }
+};
+
+process.once('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+process.once('SIGTERM', () => {
+  void shutdown('SIGTERM');
+});
+
+try {
+  await app.listen({ port: config.port, host: '0.0.0.0' });
+} catch (error) {
+  app.log.error(error);
+  await pool.end();
+  process.exit(1);
+}
