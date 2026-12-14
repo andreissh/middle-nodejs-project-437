@@ -17,7 +17,13 @@ import {
   toUser,
   verifyPassword,
 } from './auth.js';
-import { listCategories } from './catalog.js';
+import {
+  findProductById,
+  listCategories,
+  listProducts,
+  listPromos,
+  parseProductListQuery,
+} from './catalog.js';
 import {
   createProblem,
   emailTakenProblem,
@@ -26,7 +32,6 @@ import {
   unauthorizedProblem,
   validationProblem,
 } from './problems.js';
-import { findProductById, productPage, promos } from './stubs.js';
 
 const defaultStaticRoot = fileURLToPath(new URL('../public', import.meta.url));
 
@@ -116,9 +121,17 @@ export default function createApp(pool, options = {}) {
     return user;
   });
   app.get('/api/categories', async () => listCategories(pool));
-  app.get('/api/products', async () => productPage);
+  app.get('/api/products', async (request, reply) => {
+    const query = parseProductListQuery(request.query);
+
+    if (!query) {
+      return reply.code(400).send(validationProblem());
+    }
+
+    return listProducts(pool, query);
+  });
   app.get('/api/products/:id', async (request, reply) => {
-    const product = findProductById(request.params.id);
+    const product = await findProductById(pool, request.params.id);
 
     if (!product) {
       return reply.code(404).send(notFoundProblem());
@@ -126,7 +139,7 @@ export default function createApp(pool, options = {}) {
 
     return product;
   });
-  app.get('/api/promos', async () => promos);
+  app.get('/api/promos', async () => listPromos(pool));
 
   if (hasStaticRoot) {
     app.register(fastifyStatic, {
