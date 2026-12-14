@@ -36,9 +36,18 @@ const parseDatabaseUrl = (value) => {
   return databaseUrl;
 };
 
+const parseOptionalString = (value) => {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return undefined;
+  }
+
+  return value.trim();
+};
+
 export function getConfig(env = process.env) {
   return {
     port: parsePort(env.PORT),
     databaseUrl: parseDatabaseUrl(env.DATABASE_URL),
+    monitoringDsn: parseOptionalString(env.MONITORING_DSN),
   };
 }

@@ -9,6 +9,7 @@ describe('getConfig', () => {
     assert.deepEqual(getConfig({ DATABASE_URL: databaseUrl }), {
       port: DEFAULT_PORT,
       databaseUrl,
+      monitoringDsn: undefined,
     });
   });
 
@@ -22,7 +23,30 @@ describe('getConfig', () => {
     assert.deepEqual(getConfig({ PORT: '9090', DATABASE_URL: databaseUrl }), {
       port: 9090,
       databaseUrl,
+      monitoringDsn: undefined,
     });
+  });
+
+  it('reads an optional MONITORING_DSN from the environment', () => {
+    const monitoringDsn = 'https://public-key@o1.ingest.sentry.io/1';
+
+    assert.deepEqual(getConfig({
+      DATABASE_URL: databaseUrl,
+      MONITORING_DSN: `  ${monitoringDsn}  `,
+    }), {
+      port: DEFAULT_PORT,
+      databaseUrl,
+      monitoringDsn,
+    });
+  });
+
+  it('treats an empty MONITORING_DSN as not set', () => {
+    const config = getConfig({
+      DATABASE_URL: databaseUrl,
+      MONITORING_DSN: '   ',
+    });
+
+    assert.equal(config.monitoringDsn, undefined);
   });
 
   it('rejects an invalid PORT', () => {

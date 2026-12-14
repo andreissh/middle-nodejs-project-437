@@ -30,6 +30,7 @@ import {
   listOrders,
   parseOrderRequest,
 } from './orders.js';
+import { captureUnexpectedError } from './monitoring.js';
 import {
   addressRequiredProblem,
   createProblem,
@@ -52,6 +53,9 @@ export default function createApp(pool, options = {}) {
   app.register(fastifyCookie);
   app.decorate('db', pool);
   app.get('/api/health', async () => ({ status: 'ok' }));
+  app.post('/api/__monitoring_test', async () => {
+    throw new Error('Temporary monitoring verification error');
+  });
   app.post('/api/users', async (request, reply) => {
     const credentials = parseCredentials(request.body);
 
@@ -221,6 +225,13 @@ export default function createApp(pool, options = {}) {
     }
 
     request.log.error({ err: error }, 'Unhandled error');
+
+    try {
+      captureUnexpectedError(error, request);
+    } catch (monitoringError) {
+      request.log.error({ err: monitoringError }, 'Failed to report error');
+    }
+
     return reply.code(500).send(createProblem('internal-error', 'Internal server error', 500));
   });
 

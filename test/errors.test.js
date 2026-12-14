@@ -45,4 +45,25 @@ describe('framework error handling', () => {
     assert.equal(response.json().status, 415);
     assert.equal(typeof response.json().title, 'string');
   });
+
+  it('returns internal-error for an unexpected exception', async (t) => {
+    const app = createTestApp(t);
+
+    app.get('/unexpected-test-error', async () => {
+      throw new Error('unexpected test error');
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/unexpected-test-error',
+    });
+
+    assert.equal(response.statusCode, 500);
+    assert.match(response.headers['content-type'], /^application\/json/);
+    assert.deepEqual(response.json(), {
+      type: '/problems/internal-error',
+      title: 'Internal server error',
+      status: 500,
+    });
+  });
 });
