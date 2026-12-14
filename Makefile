@@ -1,4 +1,4 @@
-.PHONY: install build start lint test contract
+.PHONY: install build start lint test contract migrate seed
 
 install:
 	npm ci
@@ -17,3 +17,9 @@ test:
 
 contract:
 	npm run contract
+
+migrate:
+	npm run migrate
+
+seed:
+	npm run seed

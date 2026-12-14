@@ -1,6 +1,8 @@
 import createApp from './app.js';
 import { getConfig } from './config.js';
 import { createPool } from './db.js';
+import { runMigrations } from './migrations.js';
+import { seedCatalog } from './seed.js';
 
 const config = getConfig();
 const pool = createPool(config.databaseUrl);
@@ -26,17 +28,21 @@ const shutdown = async (signal) => {
   }
 };
 
-process.once('SIGINT', () => {
-  void shutdown('SIGINT');
-});
-process.once('SIGTERM', () => {
-  void shutdown('SIGTERM');
-});
-
 try {
+  const appliedMigrations = await runMigrations(pool);
+  app.log.info({ appliedMigrations }, 'Database migrations applied');
+  const seededCatalog = await seedCatalog(pool);
+  app.log.info(seededCatalog, 'Catalog seed applied');
   await app.listen({ port: config.port, host: '0.0.0.0' });
 } catch (error) {
   app.log.error(error);
   await pool.end();
   process.exit(1);
 }
+
+process.once('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+process.once('SIGTERM', () => {
+  void shutdown('SIGTERM');
+});

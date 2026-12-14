@@ -1,5 +1,7 @@
 import pg from 'pg';
 import { createPool } from '../src/db.js';
+import { runMigrations } from '../src/migrations.js';
+import { seedCatalog } from '../src/seed.js';
 
 const { Pool } = pg;
 
@@ -66,7 +68,10 @@ const pool = createPool(testDatabaseUrl);
 try {
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
   await pool.query('CREATE SCHEMA public');
+  const applied = await runMigrations(pool);
+  await seedCatalog(pool);
   console.log(`Test database "${testDatabaseName}" is ready`);
+  console.log(`Migrations applied: ${applied.length}`);
 } finally {
   await pool.end();
 }

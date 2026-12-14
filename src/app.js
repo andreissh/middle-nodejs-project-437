@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
+import { listCategories } from './catalog.js';
 import { notFoundProblem, unauthorizedProblem } from './problems.js';
-import { categories, findProductById, productPage, promos } from './stubs.js';
+import { findProductById, productPage, promos } from './stubs.js';
 
 const defaultStaticRoot = fileURLToPath(new URL('../public', import.meta.url));
 
@@ -16,7 +17,7 @@ export default function createApp(pool, options = {}) {
 
   app.decorate('db', pool);
   app.get('/api/health', async () => ({ status: 'ok' }));
-  app.get('/api/categories', async () => categories);
+  app.get('/api/categories', async () => listCategories(pool));
   app.get('/api/products', async () => productPage);
   app.get('/api/products/:id', async (request, reply) => {
     const product = findProductById(request.params.id);

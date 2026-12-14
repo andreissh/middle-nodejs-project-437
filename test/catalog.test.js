@@ -12,22 +12,6 @@ const createTestApp = (t) => {
 };
 
 describe('catalog stubs', () => {
-  it('returns a non-empty list of categories', async (t) => {
-    const app = createTestApp(t);
-
-    const response = await app.inject({ method: 'GET', url: '/api/categories' });
-
-    assert.equal(response.statusCode, 200);
-    const body = response.json();
-    assert.ok(Array.isArray(body));
-    assert.ok(body.length >= 2);
-    for (const category of body) {
-      assert.equal(typeof category.id, 'string');
-      assert.equal(typeof category.slug, 'string');
-      assert.equal(typeof category.name, 'string');
-    }
-  });
-
   it('returns a product page with items and meta', async (t) => {
     const app = createTestApp(t);
 

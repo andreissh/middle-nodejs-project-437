@@ -31,12 +31,6 @@ const motherboard = {
   available: true,
 };
 
-export const categories = [
-  { id: '1', slug: 'videokarty', name: 'Видеокарты' },
-  { id: '2', slug: 'processory', name: 'Процессоры' },
-  { id: '3', slug: 'materinskie-platy', name: 'Материнские платы' },
-];
-
 export const products = [graphicsCard, processor, motherboard];
 
 export const promos = [
