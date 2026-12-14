@@ -1,7 +1,10 @@
-.PHONY: install start lint test contract
+.PHONY: install build start lint test contract
 
 install:
 	npm ci
+
+build:
+	npm run build
 
 start:
 	npm start

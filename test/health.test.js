@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import createApp from '../src/app.js';
 
-const missingStaticRoot = fileURLToPath(new URL('./fixtures/missing-public', import.meta.url));
+const missingStaticRoot = fileURLToPath(new URL('../test-fixtures/missing-public', import.meta.url));
 
 describe('GET /api/health', () => {
   it('returns 200 with exactly {"status":"ok"}', async (t) => {

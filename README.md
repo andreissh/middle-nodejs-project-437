@@ -15,6 +15,7 @@
 
 - Node.js 22, JavaScript (ESM)
 - Fastify и `@fastify/static`
+- `@hexlet/js-online-store-frontend` — готовый фронтенд магазина
 - TypeSpec и OpenAPI 3 для описания контракта API
 - PostgreSQL 16
 - `pg` — драйвер PostgreSQL
@@ -53,11 +54,13 @@ Copy-Item .env.example .env
 
 ```bash
 make install
+make build
 docker compose up -d db
 docker compose ps
 ```
 
-`make install` выполняет `npm ci` по `package-lock.json`.
+`make install` выполняет `npm ci` по `package-lock.json`, а `make build` копирует собранный
+фронтенд из npm-пакета в `public/`.
 
 Когда контейнер `db` перейдёт в состояние `healthy`, проверьте подключение:
 
@@ -88,7 +91,18 @@ curl http://localhost:8080/api/health
 ```
 
 API и статика обслуживаются одним сервером: API доступен по путям `/api/...`, статика — с `/`.
-Сейчас по адресу `/` отдаётся временная заглушка; готовый фронтенд будет подключён позже.
+Фронтенд — одностраничное приложение. Любой адрес вне `/api/`, для которого нет файла, отдаёт
+`index.html`, поэтому прямые ссылки вроде `/cart` и `/account` работают. Неизвестный путь внутри
+`/api/` получает JSON-ответ 404 в формате Problem Details.
+
+Сейчас каталог, промо-блоки и категории отвечают заглушками. Они будут заменены запросами к
+PostgreSQL на следующих шагах.
+
+### Фронтенд
+
+Фронтенд приходит готовым npm-пакетом `@hexlet/js-online-store-frontend`. Команда `make build`
+очищает `public/` и копирует туда содержимое каталога `dist` из пакета. Каталог `public/` не
+коммитится и не редактируется вручную: после обновления пакета его нужно собрать заново.
 
 ### Переменные окружения
 
@@ -103,6 +117,7 @@ API и статика обслуживаются одним сервером: AP
 | Команда | Что делает |
 | --- | --- |
 | `make install` | Устанавливает зависимости через `npm ci` |
+| `make build` | Собирает `public/` из пакета фронтенда |
 | `make start` | Запускает сервер |
 | `make lint` | Запускает ESLint |
 | `make test` | Запускает тесты через `node --test` |
@@ -125,6 +140,23 @@ make contract
 ```bash
 npx tsp compile contract
 ```
+
+### Docker
+
+Образ собирается из `Dockerfile` в корне репозитория. Внутри устанавливаются только
+production-зависимости, затем фронтенд раскладывается в `public/` и запускается сервер.
+
+```bash
+docker build -t online-store .
+docker run --rm \
+  -e PORT=8080 \
+  -e DATABASE_URL=postgres://postgres:password@localhost:5432/appdb \
+  -p 8080:8080 \
+  online-store
+```
+
+`DATABASE_URL` передаётся в контейнер снаружи. База данных, миграции и заливка каталога будут
+подключены на следующих шагах.
 
 ### PostgreSQL для разработки
 

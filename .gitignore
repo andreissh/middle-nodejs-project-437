@@ -11,6 +11,9 @@ node_modules/
 coverage/
 dist/
 
+# Generated frontend
+public/
+
 # OS files
 .DS_Store
 Thumbs.db
